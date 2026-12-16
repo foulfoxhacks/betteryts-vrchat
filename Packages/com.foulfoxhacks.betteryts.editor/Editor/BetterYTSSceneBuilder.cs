@@ -193,8 +193,9 @@ namespace FoulFoxHacks.BetterYTS.Editor
             var player = Object.FindObjectOfType<BaseVRCVideoPlayer>();
             if (player != null)
             {
-                var go = TargetObject(parent, "Video Target (VRC Player)");
-                var adapter = UdonSharpUndo.AddComponent<FFHVrcPlayerTarget>(go);
+                // On the player itself: VRChat only sends video events (errors included) to that object.
+                var adapter = player.GetComponent<FFHVrcPlayerTarget>();
+                if (adapter == null) adapter = UdonSharpUndo.AddComponent<FFHVrcPlayerTarget>(player.gameObject);
                 adapter.player = player;
                 UdonSharpEditorUtility.CopyProxyToUdon(adapter);
                 return adapter;

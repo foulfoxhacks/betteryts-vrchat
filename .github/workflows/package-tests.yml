@@ -1,0 +1,28 @@
+name: Package tests
+
+# Runs the in-world scripts against stand-ins for Unity and the VRChat SDK (tests/packages).
+# It doesn't replace the UdonSharp compile in Unity or an in-world test.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet run --project tests/packages
+      - name: Generated files are committed
+        run: |
+          node tools/generate-meta.mjs
+          test -z "$(git status --porcelain)" || { git status --porcelain; echo "::error::Run node tools/generate-meta.mjs and commit the result."; exit 1; }

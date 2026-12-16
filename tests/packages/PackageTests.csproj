@@ -1,0 +1,15 @@
+<!-- Runs the real package scripts against small stand-ins for Unity, the VRChat SDK and ProTV. No Unity, no NuGet. -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <NoWarn>CS0649;CS0414</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../Packages/com.foulfoxhacks.core/Runtime/FFH*.cs" />
+    <Compile Include="../../Packages/com.foulfoxhacks.betteryts/Runtime/BetterYTSSearch.cs" />
+    <Compile Include="../../Packages/com.foulfoxhacks.betteryts.protv/Runtime/BetterYTSProTVTarget.cs" />
+  </ItemGroup>
+</Project>

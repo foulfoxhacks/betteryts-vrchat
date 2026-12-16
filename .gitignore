@@ -6,6 +6,8 @@
 [Ll]ogs/
 [Uu]serSettings/
 *.csproj
+!/tests/packages/PackageTests.csproj
+/tests/packages/bin/
 *.sln
 # Tooling
 node_modules/

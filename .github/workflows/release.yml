@@ -38,6 +38,10 @@ jobs:
             if [ "$pv" != "${{ steps.version.outputs.version }}" ]; then
               echo "::error::$pkg is $pv, expected ${{ steps.version.outputs.version }}"; fail=1
             fi
+            # The packages call each other's newest code, so an older sibling must not satisfy a dependency.
+            if ! jq -e --arg v "^${{ steps.version.outputs.version }}" '(.vpmDependencies // {}) | to_entries | map(select(.key | startswith("com.foulfoxhacks."))) | all(.value == $v)' "$pkg/package.json" > /dev/null; then
+              echo "::error::$pkg must depend on ^${{ steps.version.outputs.version }} of its com.foulfoxhacks siblings"; fail=1
+            fi
           done
           exit $fail
 

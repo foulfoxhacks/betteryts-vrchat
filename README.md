@@ -46,7 +46,8 @@ runtime, so worlds bake 20,000 `…/vrc/p/{slot}` URLs, and the server tells the
 
 - `Packages/` holds the four VPM packages; versions move in lockstep.
 - `node tools/generate-meta.mjs` creates missing `.meta` files (stable GUIDs) and UdonSharp program/assembly assets.
-- Release: bump every `package.json` to the same version, commit, push tag `vX.Y.Z`. The workflow zips each package
+- `dotnet run --project tests/packages` runs the in-world scripts against stand-ins for Unity and the VRChat SDK. It runs on every PR.
+- Release: bump every `package.json` and its `com.foulfoxhacks.*` dependencies to the same version, commit, push tag `vX.Y.Z`. The workflow zips each package
   into one GitHub release; the listing at [foulfoxhacks/vpm](https://github.com/foulfoxhacks/vpm) indexes it.
 
 MIT © FoulFoxHacks (Sammy The Femboy Puppy) · [akasammythepuppy.me](https://akasammythepuppy.me)
