@@ -29,6 +29,13 @@ namespace FoulFoxHacks.BetterYTS
         private const int ProtocolVersion = 1;
         private const int MaxCells = 12;
         private const int MaxHistory = 64;
+        private const float RetrySeconds = 5.5f; // String downloads are limited to one per 5 s.
+        private const float AnswerSeconds = 40f; // Downloads queue behind the world's other scripts.
+        private const int WatchSeconds = 150;    // Long enough for a slow resolve plus a retry.
+
+        private const int GoNew = 0;
+        private const int GoNext = 1;
+        private const int GoBack = 2;
 
         [Header("BetterYTS")]
         [Tooltip("Pre-filled into the search field. The player types their search after it.")]
@@ -60,6 +67,19 @@ namespace FoulFoxHacks.BetterYTS
         private string _prefixText = "";
         private VRCUrl _firstPageUrl;
         private bool _loading;
+
+        // The page being loaded. It becomes the current page only once it arrives.
+        private VRCUrl _loadUrl;
+        private int _loadGo;
+        private int _loadSlot;
+        private bool _retried;
+        private float _loadStarted;
+
+        // The video being watched for the status line
+        private bool _watching;
+        private bool _watchScheduled;
+        private int _watchLeft;
+        private string _watchTitle = "";
 
         // Current page
         private int[] _slots;
@@ -115,10 +135,9 @@ namespace FoulFoxHacks.BetterYTS
                 SetStatus("Type something to search for.");
                 return;
             }
-            _historyCount = 0;
-            _pageSlot = -1;
-            _firstPageUrl = url;
-            Load(url);
+            // The field also submits when it loses focus: don't queue the same search twice.
+            if (_loading && _loadUrl != null && _loadUrl.Get() == text) return;
+            Load(url, GoNew, -1);
         }
 
         public void _Next()
@@ -126,18 +145,15 @@ namespace FoulFoxHacks.BetterYTS
             if (_loading || _nextSlot < 0 || pool == null) return;
             VRCUrl url = pool.GetUrl(_nextSlot);
             if (url == null) { SetStatus("This world's URL pool is too small. Re-bake it with 20000 slots."); return; }
-            PushHistory(_pageSlot);
-            _pageSlot = _nextSlot;
-            Load(url);
+            Load(url, GoNext, _nextSlot);
         }
 
         public void _Back()
         {
             if (_loading || _historyCount == 0) return;
-            int slot = _history[--_historyCount];
-            _pageSlot = slot;
-            if (slot < 0) Load(_firstPageUrl);
-            else if (pool != null) Load(pool.GetUrl(slot));
+            int slot = _history[_historyCount - 1];
+            if (slot < 0) Load(_firstPageUrl, GoBack, slot);
+            else if (pool != null) Load(pool.GetUrl(slot), GoBack, slot);
         }
 
         public void _Cell0() { Play(0); }
@@ -158,31 +174,88 @@ namespace FoulFoxHacks.BetterYTS
             if (i < 0 || i >= _count) return;
             if (videoTarget == null) { SetStatus("No video player is linked to this search panel."); return; }
             if (pool == null) { SetStatus("No URL pool is linked to this search panel."); return; }
+            if (_slots[i] < 0) { SetStatus("That video isn't available. Search again."); return; }
             VRCUrl url = pool.GetUrl(_slots[i]);
             if (url == null) { SetStatus("This world's URL pool is too small. Re-bake it with 20000 slots."); return; }
             videoTarget._PlayUrl(url, _titles[i]);
-            SetStatus("Playing: " + _titles[i]);
+            _watchTitle = _titles[i];
+            _watchLeft = WatchSeconds;
+            ShowVideoStatus();
+        }
+
+        /// <summary>Follows the video until it plays or fails, so the status line tells the truth.</summary>
+        public void _WatchVideo()
+        {
+            _watchScheduled = false;
+            if (_watching) ShowVideoStatus();
+        }
+
+        private void ShowVideoStatus()
+        {
+            string text = videoTarget._GetStatusText(_watchTitle);
+            bool loading = videoTarget._GetState() == FFHVideoTarget.StateLoading;
+            SetStatus(text);
+            _watching = loading && --_watchLeft > 0;
+            if (!_watching || _watchScheduled) return;
+            _watchScheduled = true;
+            SendCustomEventDelayedSeconds(nameof(_WatchVideo), 1f);
         }
 
         // ------------------------------------------------------------------ Loading
 
-        private void Load(VRCUrl url)
+        private void Load(VRCUrl url, int go, int slot)
         {
             if (url == null) return;
-            _loading = true;
-            UpdateNavButtons();
+            _loadUrl = url;
+            _loadGo = go;
+            _loadSlot = slot;
+            _retried = false;
             SetStatus("Searching…");
-            VRCStringDownloader.LoadUrl(url, _receiver);
+            Request();
+        }
+
+        private void Request()
+        {
+            _loading = true;
+            _loadStarted = Time.realtimeSinceStartup;
+            UpdateNavButtons();
+            VRCStringDownloader.LoadUrl(_loadUrl, _receiver);
+            SendCustomEventDelayedSeconds(nameof(_CheckAnswer), AnswerSeconds + 1f);
+        }
+
+        /// <summary>Frees the buttons if VRChat never answers. A late answer still shows.</summary>
+        public void _CheckAnswer()
+        {
+            if (!_loading || Time.realtimeSinceStartup - _loadStarted < AnswerSeconds) return;
+            StopLoading("BetterYTS didn't answer. Try again.");
+        }
+
+        public void _Retry()
+        {
+            if (_loading && _retried && _loadUrl != null) Request(); // A new search resets _retried.
+        }
+
+        /// <summary>False for an answer to an older search that a newer one replaced.</summary>
+        private bool IsCurrent(IVRCStringDownload result)
+        {
+            return _loadUrl != null && result.Url != null && result.Url.Get() == _loadUrl.Get();
+        }
+
+        /// <summary>Ends a load that failed. The current page and its Next/Back stay as they were.</summary>
+        private void StopLoading(string message)
+        {
+            _loading = false;
+            UpdateNavButtons();
+            SetStatus(message);
         }
 
         public override void OnStringLoadSuccess(IVRCStringDownload result)
         {
-            _loading = false;
+            if (!IsCurrent(result)) return;
             DataToken root;
             if (!VRCJson.TryDeserializeFromJson(result.Result, out root) || root.TokenType != TokenType.DataDictionary)
             {
-                SetStatus("BetterYTS sent something unexpected. Try again.");
-                UpdateNavButtons();
+                StopLoading("BetterYTS sent something unexpected. Try again.");
                 return;
             }
             DataDictionary data = root.DataDictionary;
@@ -190,8 +263,7 @@ namespace FoulFoxHacks.BetterYTS
             DataToken version;
             if (data.TryGetValue("v", TokenType.Double, out version) && (int)version.Double != ProtocolVersion)
             {
-                SetStatus("This search panel needs an update (BetterYTS protocol changed).");
-                UpdateNavButtons();
+                StopLoading("This search panel needs an update (BetterYTS protocol changed).");
                 return;
             }
 
@@ -199,20 +271,45 @@ namespace FoulFoxHacks.BetterYTS
             if (data.TryGetValue("ok", TokenType.Boolean, out ok) && !ok.Boolean)
             {
                 DataToken err;
-                SetStatus(data.TryGetValue("error", TokenType.String, out err) ? err.String : "Search failed.");
-                UpdateNavButtons();
+                StopLoading(data.TryGetValue("error", TokenType.String, out err) ? err.String : "Search failed.");
                 return;
             }
+            _loading = false;
+            OpenLoadedPage();
             ShowPage(data);
         }
 
         public override void OnStringLoadError(IVRCStringDownload result)
         {
-            _loading = false;
-            UpdateNavButtons();
-            SetStatus(result.ErrorCode == 0 || result.ErrorCode == 401 || result.ErrorCode == 403
-                ? untrustedUrlsHint
-                : "BetterYTS error " + result.ErrorCode + ". Try again in a moment.");
+            if (!_loading || !IsCurrent(result)) return;
+            int code = result.ErrorCode;
+            if (code >= 500 && !_retried)
+            {
+                // The server is restarting or YouTube hiccuped: worth one more try.
+                _retried = true;
+                _loadStarted = Time.realtimeSinceStartup;
+                SetStatus("Still searching…");
+                SendCustomEventDelayedSeconds(nameof(_Retry), RetrySeconds);
+                return;
+            }
+            if (code == 0 || code == 401 || code == 403) StopLoading(untrustedUrlsHint);
+            else if (code == 404) StopLoading("That page expired. Search again.");
+            else if (code == 429) StopLoading("BetterYTS is busy for this connection. Try again in a few minutes.");
+            else StopLoading("BetterYTS error " + code + ". Try again in a moment.");
+        }
+
+        /// <summary>The page arrived: only now does the back stack move.</summary>
+        private void OpenLoadedPage()
+        {
+            if (_loadGo == GoNext) PushHistory(_pageSlot);
+            else if (_loadGo == GoBack) _historyCount--;
+            else
+            {
+                _historyCount = 0;
+                _firstPageUrl = _loadUrl;
+            }
+            _pageSlot = _loadSlot;
+            _loadUrl = null; // Done: a duplicate answer is ignored.
         }
 
         private void ShowPage(DataDictionary data)
@@ -325,8 +422,10 @@ namespace FoulFoxHacks.BetterYTS
             if (backButton != null) backButton.interactable = !_loading && _historyCount > 0;
         }
 
+        /// <summary>Shows a message. Any new message also ends the video watch, so it isn't overwritten.</summary>
         private void SetStatus(string message)
         {
+            _watching = false;
             if (statusText != null) statusText.text = message;
         }
 

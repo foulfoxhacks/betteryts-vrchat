@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added: the BetterYTS window finds ProTV TVs that give up before YouTube has loaded, and sets 60 seconds and one retry (`BetterYTSTvSettings`).
+- Fixed: the scene builder put the VRC player adapter on an object that never receives VRChat's video events. It's now added to the video player itself.
 - Added: **Create BetterYTS Link Panel** (menu and BetterYTS window) and a **Bake link URLs** inspector button that bakes the start URLs and the 10,000 saved-library URLs.
 - Fixed: creating a search or link panel threw a NullReferenceException in projects without TextMesh Pro's Essential Resources. The builders now offer to import them and finish building once the import is done.
 - The link panel builder adds a **Link TikTok** button and a **TikTok** tab (three tabs across), and the baker bakes `…/vrc/link/start/tiktok`.

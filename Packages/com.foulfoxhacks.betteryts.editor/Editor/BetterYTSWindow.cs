@@ -168,6 +168,7 @@ namespace FoulFoxHacks.BetterYTS.Editor
             {
                 EditorGUILayout.LabelField("Video target", search.videoTarget.GetType().Name);
             }
+            DrawTvSettings();
 
             if (search.pool != null)
             {
@@ -176,6 +177,19 @@ namespace FoulFoxHacks.BetterYTS.Editor
                 {
                     FFHUrlPoolBaker.Bake(search.pool, _server.TrimEnd('/') + "/vrc/p/{slot}", poolSize);
                 }
+            }
+        }
+
+        private static void DrawTvSettings()
+        {
+            var tvs = BetterYTSTvSettings.FindImpatient();
+            if (tvs.Count == 0) return;
+            EditorGUILayout.HelpBox(
+                $"{tvs.Count} ProTV TV(s) in this scene can give up before YouTube has loaded, which can take 30 to 45 seconds.",
+                MessageType.Warning);
+            if (GUILayout.Button($"Allow {BetterYTSTvSettings.LoadingTime:0} seconds and one retry"))
+            {
+                foreach (var tv in tvs) BetterYTSTvSettings.Apply(tv);
             }
         }
 

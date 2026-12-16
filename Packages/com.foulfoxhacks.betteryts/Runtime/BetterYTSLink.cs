@@ -40,6 +40,7 @@ namespace FoulFoxHacks.BetterYTS
         private const int MaxPlaylists = 20;
         private const int MaxTracks = 1000;
         private const float StepSeconds = 5.5f; // String downloads are limited to one per 5 s.
+        private const int WatchSeconds = 150; // Long enough for a slow video plus a retry.
         private const float ForgetWindow = 50f; // The server remembers the last load for 60 s.
 
         private const int ReqNone = 0;
@@ -148,6 +149,12 @@ namespace FoulFoxHacks.BetterYTS
         private int _pollSlot = -1;
         private float _expiresAt;
         private bool _ticking;
+
+        // The video being watched for the status line
+        private bool _watching;
+        private bool _watchScheduled;
+        private int _watchLeft;
+        private string _watchTitle = "";
 
         // Browser
         private int _playlist = -1; // -1 = playlist list
@@ -814,7 +821,27 @@ namespace FoulFoxHacks.BetterYTS
             VRCUrl url = pool.GetUrl(slot);
             if (url == null) { SetStatus("This world's URL pool is too small. Re-bake it with 20000 slots."); return; }
             videoTarget._PlayUrl(url, title);
-            SetStatus("Playing: " + title);
+            _watchTitle = title;
+            _watchLeft = WatchSeconds;
+            ShowVideoStatus();
+        }
+
+        /// <summary>Follows the video until it plays or fails, so the status line tells the truth.</summary>
+        public void _WatchVideo()
+        {
+            _watchScheduled = false;
+            if (_watching) ShowVideoStatus();
+        }
+
+        private void ShowVideoStatus()
+        {
+            string text = videoTarget._GetStatusText(_watchTitle);
+            bool loading = videoTarget._GetState() == FFHVideoTarget.StateLoading;
+            SetStatus(text);
+            _watching = loading && --_watchLeft > 0;
+            if (!_watching || _watchScheduled) return;
+            _watchScheduled = true;
+            SendCustomEventDelayedSeconds(nameof(_WatchVideo), 1f);
         }
 
         /// <summary>Rows in the current list (playlists, or the open playlist's tracks), within the limits.</summary>
@@ -927,8 +954,10 @@ namespace FoulFoxHacks.BetterYTS
             return s;
         }
 
+        /// <summary>Shows a message. Any new message also ends the video watch, so it isn't overwritten.</summary>
         private void SetStatus(string message)
         {
+            _watching = false;
             if (statusText != null) statusText.text = message;
         }
 
