@@ -28,6 +28,12 @@ class OldTarget : FFHVideoTarget
     public override void _PlayUrl(VRCUrl url, string title) => Last = url.Get();
 }
 
+/// <summary>An adapter that queues picks and words the status itself.</summary>
+class QueueTarget : OldTarget
+{
+    public override string _GetStatusText(string title) => "Added to the queue: " + title;
+}
+
 /// <summary>A search panel with its field, buttons and a player.</summary>
 class Panel
 {
@@ -152,6 +158,12 @@ static class Tests
             p.Search._Cell0();
             Equal(Panel.Slot(1), old.Last, "url");
             Equal("Playing: lofi video", p.Status, "status");
+        },
+        ["an adapter can word the status itself"] = () =>
+        {
+            var p = Searched(new QueueTarget());
+            p.Search._Cell0();
+            Equal("Added to the queue: lofi video", p.Status, "status");
         },
         ["an older search can't replace a newer one"] = () =>
         {

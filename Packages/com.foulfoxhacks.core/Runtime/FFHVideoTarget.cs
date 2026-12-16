@@ -37,8 +37,8 @@ namespace FoulFoxHacks.Core
         /// <summary>VRChat's VideoError value for <see cref="StateFailed"/>.</summary>
         public virtual int _GetError() { return ErrorPlayer; }
 
-        /// <summary>What to show the player about the last video.</summary>
-        public string _GetStatusText(string title)
+        /// <summary>What to show the player about the last video. Override it to say something else, e.g. "Added to the queue".</summary>
+        public virtual string _GetStatusText(string title)
         {
             int state = _GetState();
             if (state == StateLoading) return "Loading: " + title + " (this can take up to a minute)";
