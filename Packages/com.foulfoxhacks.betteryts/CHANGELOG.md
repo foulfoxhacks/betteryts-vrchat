@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.0 (2026-12-17)
 
 - Fixed: the search and link panels said "Playing" as soon as a video was picked, even if it never loaded. They now show loading, playing, or why it failed and what to do.
 - Fixed: an answer to an older search could replace a newer one.

@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using UdonSharp;
-using UdonSharpEditor;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -43,7 +42,10 @@ namespace FoulFoxHacks.BetterYTS.Editor
                 || retries != null && retries.intValue < 1;
         }
 
-        /// <summary>Gives a TV the full loading time and at least one retry.</summary>
+        /// <summary>
+        /// Gives a TV the full loading time and at least one retry. UdonSharp copies the values to Udon when the
+        /// world is built; copying the whole TV here made build scripts lose edits they made to it afterwards.
+        /// </summary>
         public static void Apply(UdonSharpBehaviour tv)
         {
             var so = new SerializedObject(tv);
@@ -52,7 +54,6 @@ namespace FoulFoxHacks.BetterYTS.Editor
             if (time != null && time.floatValue > 0f) time.floatValue = Mathf.Max(time.floatValue, LoadingTime);
             if (retries != null) retries.intValue = Mathf.Max(retries.intValue, 1);
             so.ApplyModifiedProperties();
-            UdonSharpEditorUtility.CopyProxyToUdon(tv);
             if (tv.gameObject.scene.IsValid()) EditorSceneManager.MarkSceneDirty(tv.gameObject.scene);
         }
     }
