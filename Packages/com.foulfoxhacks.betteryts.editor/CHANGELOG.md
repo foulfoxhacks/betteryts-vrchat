@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.0 (2026-12-17)
 
 - Added: the BetterYTS window finds ProTV TVs that give up before YouTube has loaded, and sets 60 seconds and one retry (`BetterYTSTvSettings`).
 - Fixed: the scene builder put the VRC player adapter on an object that never receives VRChat's video events. It's now added to the video player itself.

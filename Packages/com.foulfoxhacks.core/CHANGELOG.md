@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.0 (2026-12-17)
 
 - Added: `FFHVideoTarget` reports how playback went (`_GetState`, `_GetError`, `_GetStatusText`). Adapters that don't override them keep working.
 - Fixed: `FFHVrcPlayerTarget` ignored VRChat's limit of one video URL per 5 seconds, so a quick second pick failed. It now waits, and the newest pick wins.
